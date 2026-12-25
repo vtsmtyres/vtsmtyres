@@ -5,10 +5,10 @@ const SUPABASE_KEY='sb_publishable_Fs593oLoZLkeZ6gYibLKmA_lfUuse4d';
 const sb=window.supabase?.createClient(SUPABASE_URL,SUPABASE_KEY,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}});
 const $=id=>document.getElementById(id), esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const money=n=>'GH₵ '+Number(n||0).toLocaleString('en-GH',{minimumFractionDigits:2,maximumFractionDigits:2});
-const pages=[['sales','↗','Sales'],['dashboard','▦','Overview'],['inventory','◫','Inventory'],['purchases','⇩','Purchases'],['transfers','⇄','Stock transfers'],['expenses','₵','Expenses'],['reports','▤','Reports'],['import','⇧','Historical import'],['activity','◷','Activity log']];
-let session=null,profile=null,page='sales',importResult=null,db={sizes:[],inventory:[],sales:[],saleItems:[],saleCosts:[],payments:[],purchases:[],expenses:[],transfers:[],activity:[]},reportMonth=new Date().toISOString().slice(0,7),pendingImport=null;
+const pages=[['sales','↗','Sales'],['dashboard','▦','Overview'],['inventory','◫','Inventory'],['home','⌂','Home arrangement'],['purchases','⇩','Purchases'],['transfers','⇄','Stock transfers'],['expenses','₵','Expenses'],['reports','▤','Reports'],['import','⇧','Historical import'],['activity','◷','Activity log']];
+let session=null,profile=null,page='sales',importResult=null,db={sizes:[],inventory:[],sales:[],saleItems:[],saleCosts:[],payments:[],purchases:[],expenses:[],transfers:[],activity:[],batches:[],specialExpenses:[],rack:[]},reportMonth=new Date().toISOString().slice(0,7),pendingImport=null;
 function roleOwner(){return profile?.role==='owner'}
-function visiblePages(){return roleOwner()?pages:pages.filter(p=>['sales','dashboard','inventory'].includes(p[0]))}
+function visiblePages(){return roleOwner()?pages:pages.filter(p=>['sales','dashboard','inventory','home'].includes(p[0]))}
 function nav(){const list=visiblePages();$('sideNav').innerHTML=list.map(([id,ic,n])=>`<button class="${page===id?'active':''}" onclick="go('${id}')">${ic}　${n}</button>`).join('');$('mobileNav').innerHTML=list.map(([id,ic,n])=>`<button class="${page===id?'active':''}" onclick="go('${id}')">${ic}<br>${n}</button>`).join('')}
 function go(p){if(!visiblePages().some(x=>x[0]===p))p='sales';page=p;render()}
 function setStatus(id,msg,kind=''){const el=$(id);if(el){el.className='status '+kind;el.textContent=msg}}
@@ -29,6 +29,7 @@ async function fetchInChunks(table,columns,column,ids,chunkSize=75){
  return out;
 }
 async function loadData(){
+ db.rack=await must(sb.from('home_rack').select('rack_row,rim_group,position,size,quantity').order('rack_row').order('position'));
  const [sizes,inv,sales]=await Promise.all([
   must(sb.from('tyre_sizes').select('id,size').eq('is_active',true).order('size')),
   must(sb.from('inventory').select('id,tyre_size_id,location_code,quantity,tyre_sizes(size)').order('location_code')),
@@ -42,19 +43,20 @@ async function loadData(){
  db.payments=saleIds.length?await fetchInChunks('sale_payments','sale_id,amount,method,received_at','sale_id',saleIds):[];
  if(roleOwner()){
   const [costs,purchases,expenses,transfers,activity]=await Promise.all([
-   must(sb.from('inventory_costs').select('inventory_id,unit_cost')),
+   fetchAll(()=>sb.from('stock_batches').select('id,inventory_id,quantity,unit_cost,received_at,seq').gt('quantity',0).order('received_at').order('seq')),
    must(sb.from('purchases').select('id,purchase_date,supplier_name,total_cost,notes,source_row').eq('status','completed').order('purchase_date',{ascending:false}).limit(2000)),
-   must(sb.from('expenses').select('id,expense_date,description,amount,source_row,original_date,date_treatment').eq('status','completed').order('expense_date',{ascending:false,nullsFirst:false}).limit(2000)),
+   must(sb.from('expenses').select('id,expense_date,description,amount,category,source_row,original_date,date_treatment').eq('status','completed').order('expense_date',{ascending:false,nullsFirst:false}).limit(2000)),
    must(sb.from('stock_transfers').select('id,transfer_date,from_location,to_location,notes').order('transfer_date',{ascending:false}).limit(200)),
    must(sb.from('activity_log').select('id,action,details,created_at,actor_id').order('created_at',{ascending:false}).limit(200))
-  ]);db.inventoryCosts=costs;db.purchases=purchases;db.expenses=expenses;db.transfers=transfers;db.activity=activity;
- } else {db.inventoryCosts=[];db.purchases=[];db.expenses=[];db.transfers=[];db.activity=[];}
+  ]);db.batches=costs;db.purchases=purchases;db.expenses=expenses.filter(x=>x.category!=='Special');db.specialExpenses=expenses.filter(x=>x.category==='Special');db.transfers=transfers;db.activity=activity;
+ } else {db.batches=[];db.purchases=[];db.expenses=[];db.specialExpenses=[];db.transfers=[];db.activity=[];}
 }
 function saleInfo(s){const items=db.saleItems.filter(i=>i.sale_id===s.id);const payments=db.payments.filter(p=>p.sale_id===s.id);const paid=payments.reduce((a,p)=>a+Number(p.amount),0);const costs=items.map(i=>db.saleCosts.find(c=>c.sale_item_id===i.id));const costKnown=roleOwner()&&costs.length===items.length&&costs.every(c=>c&&c.unit_cost!==null);const cost=costKnown?items.reduce((a,i)=>{const c=db.saleCosts.find(z=>z.sale_item_id===i.id);return a+Number(c.total_cost??(Number(c.unit_cost)*Number(i.quantity)))},0):null;return {...s,items,qty:items.reduce((a,i)=>a+Number(i.quantity),0),paid,balance:Number(s.total_amount)-paid,cost,costKnown,profit:costKnown?Number(s.total_amount)-cost:null}}
 const stockQty=()=>db.inventory.reduce((a,x)=>a+Number(x.quantity),0);
 function render(){nav();const p=pages.find(x=>x[0]===page);$('pageTitle').textContent=p?.[2]||'Dashboard';let html='';try{
  if(page==='dashboard')html=dashboardPage();
  if(page==='inventory')html=inventoryPage();
+ if(page==='home')html=homePage();
  if(page==='sales')html=salesPage();
  if(page==='purchases')html=purchasesPage();
  if(page==='transfers')html=transfersPage();
