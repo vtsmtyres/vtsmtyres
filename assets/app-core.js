@@ -6,7 +6,7 @@ const sb=window.supabase?.createClient(SUPABASE_URL,SUPABASE_KEY,{auth:{persistS
 const $=id=>document.getElementById(id), esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const money=n=>'GH₵ '+Number(n||0).toLocaleString('en-GH',{minimumFractionDigits:2,maximumFractionDigits:2});
 const pages=[['sales','↗','Sales'],['dashboard','▦','Overview'],['inventory','◫','Inventory'],['home','⌂','Home arrangement'],['purchases','⇩','Purchases'],['transfers','⇄','Stock transfers'],['expenses','₵','Expenses'],['reports','▤','Reports'],['import','⇧','Historical import'],['activity','◷','Activity log']];
-let session=null,profile=null,page='sales',importResult=null,db={sizes:[],inventory:[],sales:[],saleItems:[],saleCosts:[],payments:[],purchases:[],expenses:[],transfers:[],activity:[],batches:[],specialExpenses:[],rack:[]},reportMonth=new Date().toISOString().slice(0,7),pendingImport=null;
+let session=null,profile=null,page='sales',importResult=null,db={sizes:[],inventory:[],sales:[],saleItems:[],saleCosts:[],payments:[],purchases:[],expenses:[],transfers:[],activity:[],batches:[],specialExpenses:[],rack:[],moves:[]},reportMonth=new Date().toISOString().slice(0,7),pendingImport=null;
 function roleOwner(){return profile?.role==='owner'}
 function visiblePages(){return roleOwner()?pages:pages.filter(p=>['sales','dashboard','inventory','home'].includes(p[0]))}
 function nav(){const list=visiblePages();$('sideNav').innerHTML=list.map(([id,ic,n])=>`<button class="${page===id?'active':''}" onclick="go('${id}')">${ic}　${n}</button>`).join('');$('mobileNav').innerHTML=list.map(([id,ic,n])=>`<button class="${page===id?'active':''}" onclick="go('${id}')">${ic}<br>${n}</button>`).join('')}
@@ -29,7 +29,8 @@ async function fetchInChunks(table,columns,column,ids,chunkSize=75){
  return out;
 }
 async function loadData(){
- db.rack=await must(sb.from('home_rack').select('rack_row,rim_group,position,size,quantity,listed_quantity').order('rack_row').order('position'));
+ db.rack=await must(sb.from('home_rack').select('id,rack_row,rim_group,position,size,quantity,listed_quantity,trimmed_to,place').order('rack_row').order('position').order('id'));
+ db.moves=await must(sb.from('home_moves').select('id,moved_at,size,quantity,from_place,to_place').order('moved_at',{ascending:false}).limit(50));
  const [sizes,inv,sales]=await Promise.all([
   must(sb.from('tyre_sizes').select('id,size').eq('is_active',true).order('size')),
   must(sb.from('inventory').select('id,tyre_size_id,location_code,quantity,tyre_sizes(size)').order('location_code')),
@@ -65,4 +66,4 @@ function render(){nav();const p=pages.find(x=>x[0]===page);$('pageTitle').textCo
  if(page==='import')html=importPage();
  if(page==='activity')html=activityPage();
  }catch(e){html=`<div class="notice error">Could not display this section: ${esc(e.message)}</div>`;}
- $('pageContent').innerHTML=html;}
+ $('pageContent').innerHTML=html;if($('saleLoc'))fillPlaces('sale');if($('transferFrom'))fillPlaces('transfer');}
