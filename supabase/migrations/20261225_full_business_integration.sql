@@ -75,7 +75,7 @@ begin
     raise exception 'One or more import files are missing or invalid.';
   end if;
 
-  select summary into v_summary from public.import_batches where batch_key=p_batch_key;
+  perform pg_advisory_xact_lock(hashtext(p_batch_key));\n  select summary into v_summary from public.import_batches where batch_key=p_batch_key;
   if found then return jsonb_build_object('already_imported',true,'summary',v_summary); end if;
 
   insert into public.tyre_sizes(size)
