@@ -25,4 +25,62 @@ function addPurchase(){if(role!=='owner')return alert('Owner permission required
 function renderMonth(v){reportMonth=v;render()}
 function addExpense(){if(role!=='owner')return alert('Owner permission required');let amount=+document.getElementById('eAmount').value;if(amount<0)return alert('Enter amount');data.expenses.push({description:document.getElementById('eDesc').value,amount,date:new Date().toISOString().slice(0,10)});log('Expense recorded');save();render()}
 document.getElementById('role').addEventListener('change',e=>{role=e.target.value;render()});render();
-</script></body></html>
+</script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+#connectionGate{position:fixed;inset:0;z-index:9999;background:#f4f7f5;display:flex;align-items:center;justify-content:center;padding:20px}
+#connectionCard{width:min(440px,100%);background:white;border:1px solid #e3eae5;border-radius:16px;padding:26px;box-shadow:0 12px 40px #153b3314}
+#connectionCard h1{font-size:22px;margin:0 0 8px}#connectionCard p{color:#718078;line-height:1.5}
+#connectionCard input{width:100%;margin:6px 0 12px}#connectionCard button{width:100%;margin-top:8px}
+#connectionStatus{font-size:13px;margin-top:14px;padding:10px;border-radius:8px;background:#f4f7f5;white-space:pre-wrap}
+</style>
+<div id="connectionGate"><div id="connectionCard">
+<h1>VTSM Tyres</h1><p>Secure sign-in to your business database.</p>
+<label>Email</label><input id="authEmail" type="email" autocomplete="username" placeholder="Your owner or staff email">
+<label>Password</label><input id="authPassword" type="password" autocomplete="current-password" placeholder="Password">
+<button class="btn primary" id="authSignIn">Sign in</button>
+<div id="connectionStatus">Database connection is configured. Sign in with an account created in Supabase Authentication.</div>
+</div></div>
+<script>
+(async function(){
+ const SUPABASE_URL='https://rdvvajebhgindwwlpkkd.supabase.co';
+ const SUPABASE_PUBLISHABLE_KEY='sb_publishable_Fs593oLoZLkeZ6gYibLKmA_lfUuse4d';
+ const status=document.getElementById('connectionStatus');
+ const gate=document.getElementById('connectionGate');
+ const app=document.querySelector('.app');
+ const mobile=document.querySelector('.mobile');
+ if(!window.supabase){status.textContent='Could not load the Supabase client. Check your internet connection and refresh.';return;}
+ const client=window.supabase.createClient(SUPABASE_URL,SUPABASE_PUBLISHABLE_KEY,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}});
+ async function verifySession(session){
+   if(!session){gate.style.display='flex';app.style.display='none';mobile.style.display='none';return;}
+   status.textContent='Signed in. Checking your account permissions…';
+   const {data:profile,error:profileError}=await client.from('profiles').select('full_name,role,is_active').eq('id',session.user.id).single();
+   if(profileError||!profile||!profile.is_active){
+     await client.auth.signOut();
+     status.textContent='Your account profile is not active or could not be read. Ask the owner to check the profile in Supabase.';
+     return;
+   }
+   const {error:dbError}=await client.from('tyre_sizes').select('id').limit(1);
+   if(dbError){
+     status.textContent='Signed in, but database access could not be verified: '+dbError.message;
+     return;
+   }
+   app.style.display='none';mobile.style.display='none';
+   document.getElementById('connectionCard').innerHTML='<h1>Database connection verified</h1><p>Signed in as '+(profile.full_name||session.user.email)+'. Role: '+profile.role+'. The website can securely reach the VTSM Tyres database.</p><div id="connectionStatus">Connection test successful. The historical records have not been imported. The business screens are being switched from browser-only storage to Supabase before they are enabled, so no demo records can be mistaken for live records.</div><button class="btn" id="authSignOut">Sign out</button>';
+   document.getElementById('authSignOut').onclick=async()=>{await client.auth.signOut();location.reload();};
+ }
+ document.getElementById('authSignIn').onclick=async()=>{
+   const email=document.getElementById('authEmail').value.trim();
+   const password=document.getElementById('authPassword').value;
+   if(!email||!password){status.textContent='Enter your email and password.';return;}
+   status.textContent='Signing in…';
+   const {data,error}=await client.auth.signInWithPassword({email,password});
+   if(error){status.textContent='Sign-in failed: '+error.message;return;}
+   await verifySession(data.session);
+ };
+ const {data:{session}}=await client.auth.getSession();
+ if(session) await verifySession(session);
+ else {app.style.display='none';mobile.style.display='none';}
+})();
+</script>
+</body></html>
