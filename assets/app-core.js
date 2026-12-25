@@ -29,7 +29,7 @@ async function fetchInChunks(table,columns,column,ids,chunkSize=75){
  return out;
 }
 async function loadData(){
- db.rack=await must(sb.from('home_rack').select('rack_row,rim_group,position,size,quantity').order('rack_row').order('position'));
+ db.rack=await must(sb.from('home_rack').select('rack_row,rim_group,position,size,quantity,listed_quantity').order('rack_row').order('position'));
  const [sizes,inv,sales]=await Promise.all([
   must(sb.from('tyre_sizes').select('id,size').eq('is_active',true).order('size')),
   must(sb.from('inventory').select('id,tyre_size_id,location_code,quantity,tyre_sizes(size)').order('location_code')),
