@@ -241,7 +241,7 @@ grant select on public.inventory_costs to authenticated;
 grant select, insert on public.sales to authenticated;
 grant select, insert on public.sale_items to authenticated;
 grant select on public.sale_item_costs to authenticated;
-grant select, insert on public.sale_payments to authenticated;
+grant select on public.sale_payments to authenticated;
 grant select, insert, update on public.purchases to authenticated;
 grant select, insert on public.purchase_items to authenticated;
 grant select, insert, update on public.expenses to authenticated;
@@ -302,9 +302,9 @@ using (
   )
 );
 
-create policy sale_payments_insert_self on public.sale_payments
-for insert to authenticated
-with check (received_by = (select auth.uid()));
+create policy sale_item_costs_owner_read on public.sale_item_costs
+for select to authenticated
+using ((select private.is_owner()));
 
 -- Purchase, expenses and movement records are restricted to owners.
 create policy purchases_owner_all on public.purchases
@@ -384,8 +384,21 @@ begin
     raise exception 'Your account is inactive or not authorized.';
   end if;
 
-  if jsonb_typeof(p_items) <> 'array' or jsonb_array_length(p_items) = 0 then
+  if p_items is null or jsonb_typeof(p_items) <> 'array' or jsonb_array_length(p_items) = 0 then
     raise exception 'Add at least one tyre item.';
+  end if;
+
+  if exists (
+    select 1
+    from (
+      select (value ->> 'tyre_size_id')::uuid as size_id,
+             value ->> 'location_code' as location_code
+      from jsonb_array_elements(p_items)
+    ) requested
+    group by size_id, location_code
+    having count(*) > 1
+  ) then
+    raise exception 'Combine repeated tyre-size and location entries into one line.';
   end if;
 
   if p_payments is null then p_payments := '[]'::jsonb; end if;
