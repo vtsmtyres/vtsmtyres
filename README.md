@@ -16,5 +16,11 @@ This is an early front-end prototype. Data is stored in browser local storage on
 
 A production release requires a secure backend database, real user authentication, server-enforced permissions, backups, and transaction auditing.
 
+## Database foundation
+- `supabase/schema.sql` defines the initial Supabase/PostgreSQL tables, role policies, cost-data separation, and atomic sale entry.
+- `SETUP.md` explains how to create the Supabase project, run the schema, create the first owner account, and retrieve the browser connection details.
+- The schema does not import the Excel workbook. Opening stock and historical records will be imported only after reconciliation.
+- The live sign-in interface and remaining workflows are still under development.
+
 ## Publish with GitHub Pages
 Repository Settings → Pages → Deploy from a branch → main → /(root).
