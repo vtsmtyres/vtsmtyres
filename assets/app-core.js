@@ -5,12 +5,12 @@ const SUPABASE_KEY='sb_publishable_Fs593oLoZLkeZ6gYibLKmA_lfUuse4d';
 const sb=window.supabase?.createClient(SUPABASE_URL,SUPABASE_KEY,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}});
 const $=id=>document.getElementById(id), esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const money=n=>'GH₵ '+Number(n||0).toLocaleString('en-GH',{minimumFractionDigits:2,maximumFractionDigits:2});
-const pages=[['dashboard','▦','Dashboard'],['inventory','◫','Inventory'],['sales','↗','Sales'],['purchases','⇩','Purchases'],['transfers','⇄','Stock transfers'],['expenses','₵','Expenses'],['reports','▤','Reports'],['import','⇧','Historical import'],['activity','◷','Activity log']];
-let session=null,profile=null,page='dashboard',importResult=null,db={sizes:[],inventory:[],sales:[],saleItems:[],saleCosts:[],payments:[],purchases:[],expenses:[],transfers:[],activity:[]},reportMonth=new Date().toISOString().slice(0,7),pendingImport=null;
+const pages=[['sales','↗','Sales'],['dashboard','▦','Overview'],['inventory','◫','Inventory'],['purchases','⇩','Purchases'],['transfers','⇄','Stock transfers'],['expenses','₵','Expenses'],['reports','▤','Reports'],['import','⇧','Historical import'],['activity','◷','Activity log']];
+let session=null,profile=null,page='sales',importResult=null,db={sizes:[],inventory:[],sales:[],saleItems:[],saleCosts:[],payments:[],purchases:[],expenses:[],transfers:[],activity:[]},reportMonth=new Date().toISOString().slice(0,7),pendingImport=null;
 function roleOwner(){return profile?.role==='owner'}
-function visiblePages(){return roleOwner()?pages:pages.filter(p=>['dashboard','inventory','sales'].includes(p[0]))}
-function nav(){const list=visiblePages();$('sideNav').innerHTML=list.map(([id,ic,n])=>`<button class="${page===id?'active':''}" onclick="go('${id}')">${ic}　${n}</button>`).join('');$('mobileNav').innerHTML=list.slice(0,5).map(([id,ic,n])=>`<button class="${page===id?'active':''}" onclick="go('${id}')">${ic}<br>${n}</button>`).join('')}
-function go(p){if(!visiblePages().some(x=>x[0]===p))p='dashboard';page=p;render()}
+function visiblePages(){return roleOwner()?pages:pages.filter(p=>['sales','dashboard','inventory'].includes(p[0]))}
+function nav(){const list=visiblePages();$('sideNav').innerHTML=list.map(([id,ic,n])=>`<button class="${page===id?'active':''}" onclick="go('${id}')">${ic}　${n}</button>`).join('');$('mobileNav').innerHTML=list.map(([id,ic,n])=>`<button class="${page===id?'active':''}" onclick="go('${id}')">${ic}<br>${n}</button>`).join('')}
+function go(p){if(!visiblePages().some(x=>x[0]===p))p='sales';page=p;render()}
 function setStatus(id,msg,kind=''){const el=$(id);if(el){el.className='status '+kind;el.textContent=msg}}
 async function start(){if(!sb){setStatus('authStatus','Could not load the Supabase client. Check your internet connection and refresh.','error');return;}const {data:{session:s}}=await sb.auth.getSession();if(s)await enter(s);else showLogin();sb.auth.onAuthStateChange((_event,s)=>{if(!s&&session)showLogin()})}
 function showLogin(){session=null;profile=null;$('authView').classList.remove('hidden');$('appView').classList.add('hidden');$('mobileNav').classList.add('hidden')}
@@ -18,6 +18,8 @@ async function enter(s){session=s;setStatus('authStatus','Checking account…');
 $('signIn').onclick=async()=>{const email=$('email').value.trim(),password=$('password').value;if(!email||!password)return setStatus('authStatus','Enter your email and password.','error');$('signIn').disabled=true;setStatus('authStatus','Signing in…');const {data,error}=await sb.auth.signInWithPassword({email,password});$('signIn').disabled=false;if(error){setStatus('authStatus','Sign-in failed: '+error.message,'error');return;}await enter(data.session)};
 $('signOut').onclick=async()=>{await sb.auth.signOut();};
 async function must(q){const {data,error}=await q;if(error)throw error;return data||[]}
+// The database returns at most 1,000 rows per request, so read in pages.
+async function fetchAll(query,size=1000){const out=[];for(let i=0;;i+=size){const part=await must(query().range(i,i+size-1));out.push(...part);if(part.length<size)return out;}}
 async function fetchInChunks(table,columns,column,ids,chunkSize=75){
  const out=[];
  for(let i=0;i<ids.length;i+=chunkSize){
@@ -30,7 +32,7 @@ async function loadData(){
  const [sizes,inv,sales]=await Promise.all([
   must(sb.from('tyre_sizes').select('id,size').eq('is_active',true).order('size')),
   must(sb.from('inventory').select('id,tyre_size_id,location_code,quantity,tyre_sizes(size)').order('location_code')),
-  must(sb.from('sales').select('id,sale_date,customer_name,total_amount,created_by,payment_status_known,notes').order('sale_date',{ascending:false}).limit(2500))
+  fetchAll(()=>sb.from('sales').select('id,sale_date,customer_name,total_amount,created_by,payment_status_known,notes').eq('status','completed').order('sale_date',{ascending:false}).order('id'))
  ]);
  db.sizes=sizes;db.inventory=inv;db.sales=sales;
  const saleIds=sales.map(x=>x.id);
@@ -41,8 +43,8 @@ async function loadData(){
  if(roleOwner()){
   const [costs,purchases,expenses,transfers,activity]=await Promise.all([
    must(sb.from('inventory_costs').select('inventory_id,unit_cost')),
-   must(sb.from('purchases').select('id,purchase_date,supplier_name,total_cost,notes,source_row').order('purchase_date',{ascending:false}).limit(2000)),
-   must(sb.from('expenses').select('id,expense_date,description,amount,source_row,original_date,date_treatment').order('expense_date',{ascending:false,nullsFirst:false}).limit(2000)),
+   must(sb.from('purchases').select('id,purchase_date,supplier_name,total_cost,notes,source_row').eq('status','completed').order('purchase_date',{ascending:false}).limit(2000)),
+   must(sb.from('expenses').select('id,expense_date,description,amount,source_row,original_date,date_treatment').eq('status','completed').order('expense_date',{ascending:false,nullsFirst:false}).limit(2000)),
    must(sb.from('stock_transfers').select('id,transfer_date,from_location,to_location,notes').order('transfer_date',{ascending:false}).limit(200)),
    must(sb.from('activity_log').select('id,action,details,created_at,actor_id').order('created_at',{ascending:false}).limit(200))
   ]);db.inventoryCosts=costs;db.purchases=purchases;db.expenses=expenses;db.transfers=transfers;db.activity=activity;
