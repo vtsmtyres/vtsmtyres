@@ -286,7 +286,7 @@ returns void language plpgsql security definer set search_path = '' as $$
 declare v_user uuid:=auth.uid(); v_role text; v_inv uuid;
 begin
  if v_user is null then raise exception 'Sign-in is required.'; end if;
- select role into v_role from public.profiles where id=v_user and p.is_active=true;
+ select role into v_role from public.profiles where id=v_user and is_active=true;
  if coalesce(v_role,'')<>'owner' then raise exception 'Owner permission is required.'; end if;
  if p_unit_cost is null or p_unit_cost<0 then raise exception 'Enter a valid unit cost.'; end if;
  select id into v_inv from public.inventory where tyre_size_id=p_tyre_size_id and location_code=p_location_code;
