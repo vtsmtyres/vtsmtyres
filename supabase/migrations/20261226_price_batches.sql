@@ -215,3 +215,7 @@ end; $$;
 
 revoke all on function public.reverse_entry(text,uuid) from public, anon;
 grant execute on function public.reverse_entry(text,uuid) to authenticated;
+
+-- Amount already received on older sales, before payments were recorded in the app.
+alter table public.sales add column if not exists paid_before_app numeric(12,2) not null default 0 check (paid_before_app >= 0);
+-- record_customer_payment adds paid_before_app to the amount already paid (applied to the live database).

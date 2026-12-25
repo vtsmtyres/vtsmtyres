@@ -33,7 +33,7 @@ async function loadData(){
  const [sizes,inv,sales]=await Promise.all([
   must(sb.from('tyre_sizes').select('id,size').eq('is_active',true).order('size')),
   must(sb.from('inventory').select('id,tyre_size_id,location_code,quantity,tyre_sizes(size)').order('location_code')),
-  fetchAll(()=>sb.from('sales').select('id,sale_date,customer_name,total_amount,created_by,payment_status_known,notes').eq('status','completed').order('sale_date',{ascending:false}).order('id'))
+  fetchAll(()=>sb.from('sales').select('id,sale_date,customer_name,total_amount,created_by,payment_status_known,paid_before_app,notes').eq('status','completed').order('sale_date',{ascending:false}).order('id'))
  ]);
  db.sizes=sizes;db.inventory=inv;db.sales=sales;
  const saleIds=sales.map(x=>x.id);
@@ -51,7 +51,7 @@ async function loadData(){
   ]);db.batches=costs;db.purchases=purchases;db.expenses=expenses.filter(x=>x.category!=='Special');db.specialExpenses=expenses.filter(x=>x.category==='Special');db.transfers=transfers;db.activity=activity;
  } else {db.batches=[];db.purchases=[];db.expenses=[];db.specialExpenses=[];db.transfers=[];db.activity=[];}
 }
-function saleInfo(s){const items=db.saleItems.filter(i=>i.sale_id===s.id);const payments=db.payments.filter(p=>p.sale_id===s.id);const paid=payments.reduce((a,p)=>a+Number(p.amount),0);const costs=items.map(i=>db.saleCosts.find(c=>c.sale_item_id===i.id));const costKnown=roleOwner()&&costs.length===items.length&&costs.every(c=>c&&c.unit_cost!==null);const cost=costKnown?items.reduce((a,i)=>{const c=db.saleCosts.find(z=>z.sale_item_id===i.id);return a+Number(c.total_cost??(Number(c.unit_cost)*Number(i.quantity)))},0):null;return {...s,items,qty:items.reduce((a,i)=>a+Number(i.quantity),0),paid,balance:Number(s.total_amount)-paid,cost,costKnown,profit:costKnown?Number(s.total_amount)-cost:null}}
+function saleInfo(s){const items=db.saleItems.filter(i=>i.sale_id===s.id);const payments=db.payments.filter(p=>p.sale_id===s.id);const paid=Number(s.paid_before_app||0)+payments.reduce((a,p)=>a+Number(p.amount),0);const costs=items.map(i=>db.saleCosts.find(c=>c.sale_item_id===i.id));const costKnown=roleOwner()&&costs.length===items.length&&costs.every(c=>c&&c.unit_cost!==null);const cost=costKnown?items.reduce((a,i)=>{const c=db.saleCosts.find(z=>z.sale_item_id===i.id);return a+Number(c.total_cost??(Number(c.unit_cost)*Number(i.quantity)))},0):null;return {...s,items,qty:items.reduce((a,i)=>a+Number(i.quantity),0),paid,balance:Number(s.total_amount)-paid,cost,costKnown,profit:costKnown?Number(s.total_amount)-cost:null}}
 const stockQty=()=>db.inventory.reduce((a,x)=>a+Number(x.quantity),0);
 function render(){nav();const p=pages.find(x=>x[0]===page);$('pageTitle').textContent=p?.[2]||'Dashboard';let html='';try{
  if(page==='dashboard')html=dashboardPage();
