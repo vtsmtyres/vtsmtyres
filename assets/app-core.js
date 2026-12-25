@@ -5,7 +5,7 @@ const SUPABASE_KEY='sb_publishable_Fs593oLoZLkeZ6gYibLKmA_lfUuse4d';
 const sb=window.supabase?.createClient(SUPABASE_URL,SUPABASE_KEY,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}});
 const $=id=>document.getElementById(id), esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const money=n=>'GH₵ '+Number(n||0).toLocaleString('en-GH',{minimumFractionDigits:2,maximumFractionDigits:2});
-const pages=[['sales','↗','Sales'],['dashboard','▦','Overview'],['inventory','◫','Inventory'],['home','⌂','Home arrangement'],['purchases','⇩','Purchases'],['transfers','⇄','Stock transfers'],['expenses','₵','Expenses'],['reports','▤','Reports'],['import','⇧','Historical import'],['activity','◷','Activity log']];
+const pages=[['sales','↗','Sales'],['dashboard','▦','Overview'],['inventory','◫','Inventory'],['home','⌂','Home arrangement'],['purchases','⇩','Purchases'],['transfers','⇄','Stock transfers'],['expenses','₵','Expenses'],['reports','▤','Reports'],['activity','◷','Activity log']];
 let session=null,profile=null,page='sales',importResult=null,db={sizes:[],inventory:[],sales:[],saleItems:[],saleCosts:[],payments:[],purchases:[],expenses:[],transfers:[],activity:[],batches:[],specialExpenses:[],rack:[],moves:[]},reportMonth=new Date().toISOString().slice(0,7),pendingImport=null;
 function roleOwner(){return profile?.role==='owner'}
 function visiblePages(){return roleOwner()?pages:pages.filter(p=>['sales','dashboard','inventory','home'].includes(p[0]))}
