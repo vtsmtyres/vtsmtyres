@@ -252,7 +252,7 @@ returns void
 language plpgsql
 security definer
 set search_path = ''
-as $
+as $$
 declare
   v_user uuid := auth.uid();
   v_role text;
@@ -279,7 +279,7 @@ begin
   insert into public.activity_log(actor_id,action,details)
     values(v_user,'customer_payment_recorded',jsonb_build_object('sale_id',p_sale_id,'amount',p_amount,'method',p_method));
 end;
-$;
+$$;
 revoke all on function public.record_customer_payment(uuid,numeric,text,text,text) from public;
 grant execute on function public.record_customer_payment(uuid,numeric,text,text,text) to authenticated;
 
