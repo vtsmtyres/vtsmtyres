@@ -97,3 +97,6 @@ begin
 end $$;
 revoke all on function public.move_home_tyres(bigint,int,text,int,text), public.record_sale_from_place(bigint,text,text,text,jsonb,jsonb), public.transfer_from_place(bigint,uuid,int,text) from public, anon;
 grant execute on function public.move_home_tyres(bigint,int,text,int,text), public.record_sale_from_place(bigint,text,text,text,jsonb,jsonb), public.transfer_from_place(bigint,uuid,int,text) to authenticated;
+
+-- Table rows 1 to 10 (rows 9 and 10 sat inside the row 8 cell of the source document); the garage is shown as Cage.
+-- private.place_label and the move_home_tyres row limit were updated in the live database.

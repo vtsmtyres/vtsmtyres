@@ -66,4 +66,4 @@ function render(){nav();const p=pages.find(x=>x[0]===page);$('pageTitle').textCo
  if(page==='import')html=importPage();
  if(page==='activity')html=activityPage();
  }catch(e){html=`<div class="notice error">Could not display this section: ${esc(e.message)}</div>`;}
- $('pageContent').innerHTML=html;if($('saleLoc'))fillPlaces('sale');if($('transferFrom'))fillPlaces('transfer');}
+ $('pageContent').innerHTML=html;if($('homeSearch'))findSize(homeQuery);if($('saleLoc'))fillPlaces('sale');if($('transferFrom'))fillPlaces('transfer');}
