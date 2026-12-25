@@ -18,6 +18,14 @@ async function enter(s){session=s;setStatus('authStatus','Checking account…');
 $('signIn').onclick=async()=>{const email=$('email').value.trim(),password=$('password').value;if(!email||!password)return setStatus('authStatus','Enter your email and password.','error');$('signIn').disabled=true;setStatus('authStatus','Signing in…');const {data,error}=await sb.auth.signInWithPassword({email,password});$('signIn').disabled=false;if(error){setStatus('authStatus','Sign-in failed: '+error.message,'error');return;}await enter(data.session)};
 $('signOut').onclick=async()=>{await sb.auth.signOut();};
 async function must(q){const {data,error}=await q;if(error)throw error;return data||[]}
+async function fetchInChunks(table,columns,column,ids,chunkSize=75){
+ const out=[];
+ for(let i=0;i<ids.length;i+=chunkSize){
+  const part=await must(sb.from(table).select(columns).in(column,ids.slice(i,i+chunkSize)));
+  out.push(...part);
+ }
+ return out;
+}
 async function loadData(){
  const [sizes,inv,sales]=await Promise.all([
   must(sb.from('tyre_sizes').select('id,size').eq('is_active',true).order('size')),
@@ -26,10 +34,10 @@ async function loadData(){
  ]);
  db.sizes=sizes;db.inventory=inv;db.sales=sales;
  const saleIds=sales.map(x=>x.id);
- db.saleItems=saleIds.length?await must(sb.from('sale_items').select('id,sale_id,tyre_size_id,location_code,quantity,unit_selling_price').in('sale_id',saleIds)):[];
+ db.saleItems=saleIds.length?await fetchInChunks('sale_items','id,sale_id,tyre_size_id,location_code,quantity,unit_selling_price','sale_id',saleIds):[];
  const itemIds=db.saleItems.map(x=>x.id);
- db.saleCosts=roleOwner()&&itemIds.length?await must(sb.from('sale_item_costs').select('sale_item_id,unit_cost,total_cost').in('sale_item_id',itemIds)):[];
- db.payments=saleIds.length?await must(sb.from('sale_payments').select('sale_id,amount,method,received_at').in('sale_id',saleIds)):[];
+ db.saleCosts=roleOwner()&&itemIds.length?await fetchInChunks('sale_item_costs','sale_item_id,unit_cost,total_cost','sale_item_id',itemIds):[];
+ db.payments=saleIds.length?await fetchInChunks('sale_payments','sale_id,amount,method,received_at','sale_id',saleIds):[];
  if(roleOwner()){
   const [costs,purchases,expenses,transfers,activity]=await Promise.all([
    must(sb.from('inventory_costs').select('inventory_id,unit_cost')),
