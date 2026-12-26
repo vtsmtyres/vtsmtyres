@@ -28,15 +28,19 @@ async function fetchInChunks(table,columns,column,ids,chunkSize=75){
  }
  return out;
 }
+// Orders tyre sizes by rim (the last number), then width, then profile. Sizes with no readable rim go last.
+const sizeParts=v=>{const s=String(v||''),rim=s.match(/(\d\d(?:\.\d+)?)\D*$/),n=s.match(/\d+/g)||[];return [rim?Number(rim[1]):Infinity,Number(n[0]||0),n.length>2?Number(n[1]):0]};
+function compareSizes(a,b){const x=sizeParts(a),y=sizeParts(b);for(let i=0;i<3;i++)if(x[i]!==y[i])return x[i]<y[i]?-1:1;return String(a).localeCompare(String(b))}
 async function loadData(){
  db.rack=await must(sb.from('home_rack').select('id,rack_row,rim_group,position,size,quantity,listed_quantity,trimmed_to,place').order('rack_row').order('position').order('id'));
+ db.rack.sort((a,b)=>compareSizes(a.size,b.size));
  db.moves=await must(sb.from('home_moves').select('id,moved_at,size,quantity,from_place,to_place').order('moved_at',{ascending:false}).limit(50));
  const [sizes,inv,sales]=await Promise.all([
   must(sb.from('tyre_sizes').select('id,size').eq('is_active',true).order('size')),
   must(sb.from('inventory').select('id,tyre_size_id,location_code,quantity,tyre_sizes(size)').order('location_code')),
   fetchAll(()=>sb.from('sales').select('id,sale_date,customer_name,total_amount,created_by,payment_status_known,paid_before_app,notes').eq('status','completed').order('sale_date',{ascending:false}).order('id'))
  ]);
- db.sizes=sizes;db.inventory=inv;db.sales=sales;
+ db.sizes=sizes.sort((a,b)=>compareSizes(a.size,b.size));db.inventory=inv;db.sales=sales;
  const saleIds=sales.map(x=>x.id);
  db.saleItems=saleIds.length?await fetchInChunks('sale_items','id,sale_id,tyre_size_id,location_code,quantity,unit_selling_price','sale_id',saleIds):[];
  const itemIds=db.saleItems.map(x=>x.id);
