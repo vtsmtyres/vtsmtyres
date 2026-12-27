@@ -4,7 +4,7 @@ const iconPaths={sales:'M2 4h2l2.5 11H18l2-8H5M8 20h.01M17 20h.01',dashboard:'M4
 const icon=n=>`<svg class="icon" ${n==='more'?'style="stroke-width:3.2" ':''}viewBox="0 0 24 24" aria-hidden="true"><path d="${iconPaths[n]}"/></svg>`;
 
 const isDark=()=>document.documentElement.dataset.theme==='dark';
-function showTheme(){const next=isDark()?'light':'dark';$('themeButton').innerHTML=icon(next);$('themeButton').setAttribute('aria-label',`Switch to ${next}`);document.querySelector('meta[name=theme-color]').content=isDark()?'#070f20':'#f6f7fa'}
+function showTheme(){const next=isDark()?'light':'dark';$('themeButton').innerHTML=icon(next);$('themeButton').setAttribute('aria-label',`Switch to ${next}`)}
 function switchTheme(){document.documentElement.dataset.theme=isDark()?'light':'dark';try{localStorage.setItem('vtsm-theme',document.documentElement.dataset.theme)}catch{}showTheme()}
 
 // Everything that does not fit in the phone menu.
