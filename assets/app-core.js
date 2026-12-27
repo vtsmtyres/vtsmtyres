@@ -50,7 +50,7 @@ async function loadData(){
   const [costs,purchases,expenses,transfers,activity]=await Promise.all([
    fetchAll(()=>sb.from('stock_batches').select('id,inventory_id,quantity,unit_cost,received_at,seq,supplier_name,purchase_id').gt('quantity',0).order('received_at').order('seq')),
    must(sb.from('purchases').select('id,purchase_date,supplier_name,total_cost,notes,source_row,purchase_items(quantity,unit_cost,location_code,tyre_sizes(size))').eq('status','completed').order('purchase_date',{ascending:false}).limit(2000)),
-   must(sb.from('expenses').select('id,expense_date,description,amount,category,source_row,original_date,date_treatment').eq('status','completed').order('expense_date',{ascending:false,nullsFirst:false}).limit(2000)),
+   must(sb.from('expenses').select('id,expense_date,description,amount,category,payment_method,source_row,original_date,date_treatment').eq('status','completed').order('expense_date',{ascending:false,nullsFirst:false}).limit(2000)),
    must(sb.from('stock_transfers').select('id,transfer_date,from_location,to_location,notes').order('transfer_date',{ascending:false}).limit(200)),
    must(sb.from('activity_log').select('id,action,details,created_at,actor_id').order('created_at',{ascending:false}).limit(200))
   ]);db.batches=costs;db.purchases=purchases;db.expenses=expenses.filter(x=>x.category!=='Special');db.specialExpenses=expenses.filter(x=>x.category==='Special');db.transfers=transfers;db.activity=activity;
