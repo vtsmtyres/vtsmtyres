@@ -6,6 +6,7 @@ const saleSizes=id=>db.saleItems.filter(i=>i.sale_id===id).map(i=>sizeName(i.tyr
 const tail=t=>t?': '+t:'';
 switch(x.action){
 case 'sale_recorded':return `Sale recorded${tail(saleSizes(d.sale_id))}. Total ${money(d.total)}, paid ${money(d.paid)}.`;
+case 'sale_corrected':{const o=d.old,n=d.new,c=v=>v==null?'none':money(v),m=v=>v?String(v).replace(/_/g,' '):'none',parts=[];for(const [k,name,f] of [['date','date',String],['size','size',String],['location','taken from',place],['quantity','quantity',String],['price','price',c],['cost','cost price',c],['paid','received',c],['method','method',m],['customer','customer',v=>v||'none']])if(o[k]!==n[k])parts.push(`${name} ${f(o[k])} to ${f(n[k])}`);return `Sale of ${n.size} corrected: ${parts.join(', ')}.`}
 case 'customer_payment_recorded':return `Customer payment of ${money(d.amount)} received${d.method?' by '+String(d.method).replace(/_/g,' '):''}${tail(saleSizes(d.sale_id))}.`;
 case 'purchase_recorded':return `Purchase recorded. Total ${money(d.total)}.`;
 case 'stock_transferred':return `Moved ${d.quantity} of ${sizeName(d.size_id)||'a tyre'} from ${place(d.from)} to ${place(d.to)}.`;
@@ -16,6 +17,6 @@ case 'historical_data_imported':return 'Old records imported.';
 case 'home_double_count_removed':return `Removed ${d.tyres} tyres from Shop that had been counted twice.`;
 }
 if(x.action==='purchase_reversed'&&d.items)return `Purchase deleted${tail(d.items.map(i=>i.quantity+' × '+i.size).join(', '))}. Total ${money(d.total)}.`;
-if(x.action.endsWith('_reversed')){const kind=x.action.replace('_reversed','').replace(/_/g,' '),old=db.activity.find(a=>a.action!==x.action&&(a.details?.sale_id===d.id||a.details?.purchase_id===d.id));return `A ${kind} was undone${old?.details?.total!=null?` (${money(old.details.total)})`:''}.`}
+if(x.action.endsWith('_reversed')){const kind=x.action.replace('_reversed','').replace(/_/g,' '),old=db.activity.find(a=>a.action!==x.action&&(a.details?.sale_id===d.id||a.details?.purchase_id===d.id));return `A ${kind} was ${kind==='sale'?'deleted':'undone'}${old?.details?.total!=null?` (${money(old.details.total)})`:''}.`}
 return x.action.replace(/_/g,' ')+'.'}
 function activityPage(){const when=v=>new Date(v).toLocaleString('en-GB',{day:'numeric',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit'});return `<h1>Activity log</h1><p class="sub">What has been done in the app, newest first.</p><div class="panel"><div class="tablewrap"><table><thead><tr><th>When</th><th>What happened</th></tr></thead><tbody>${db.activity.map(x=>`<tr><td>${esc(when(x.created_at))}</td><td>${esc(activityText(x))}</td></tr>`).join('')}</tbody></table></div>${db.activity.length?'':'<div class="empty">No activity recorded yet.</div>'}</div>`}
