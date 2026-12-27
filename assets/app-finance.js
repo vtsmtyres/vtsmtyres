@@ -9,6 +9,7 @@ case 'sale_recorded':return `Sale recorded${tail(saleSizes(d.sale_id))}. Total $
 case 'customer_payment_recorded':return `Customer payment of ${money(d.amount)} received${d.method?' by '+String(d.method).replace(/_/g,' '):''}${tail(saleSizes(d.sale_id))}.`;
 case 'purchase_recorded':return `Purchase recorded. Total ${money(d.total)}.`;
 case 'stock_transferred':return `Moved ${d.quantity} of ${sizeName(d.size_id)||'a tyre'} from ${place(d.from)} to ${place(d.to)}.`;
+case 'stock_line_adjusted':{const c=v=>v==null?'none':money(v),n=v=>v||'none',parts=[];if(d.old_cost!==d.new_cost)parts.push(`cost price ${c(d.old_cost)} to ${c(d.new_cost)}`);if(d.old_supplier!==d.new_supplier)parts.push(`supplier ${n(d.old_supplier)} to ${n(d.new_supplier)}`);return `${d.quantity} tyre(s) of ${sizeName(d.size_id)} changed: ${parts.join(', ')||'nothing'}.`}
 case 'inventory_cost_updated':{const i=db.inventory.find(v=>v.id===d.inventory_id);return `Cost price set to ${money(d.unit_cost)}${i?` for ${sizeName(i.tyre_size_id)} (${place(i.location_code)})`:''}.`}
 case 'historical_data_imported':return 'Old records imported.';
 case 'home_double_count_removed':return `Removed ${d.tyres} tyres from Shop that had been counted twice.`;

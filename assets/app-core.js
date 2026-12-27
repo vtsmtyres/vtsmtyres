@@ -48,7 +48,7 @@ async function loadData(){
  db.payments=saleIds.length?await fetchInChunks('sale_payments','sale_id,amount,method,received_at','sale_id',saleIds):[];
  if(roleOwner()){
   const [costs,purchases,expenses,transfers,activity]=await Promise.all([
-   fetchAll(()=>sb.from('stock_batches').select('id,inventory_id,quantity,unit_cost,received_at,seq').gt('quantity',0).order('received_at').order('seq')),
+   fetchAll(()=>sb.from('stock_batches').select('id,inventory_id,quantity,unit_cost,received_at,seq,supplier_name').gt('quantity',0).order('received_at').order('seq')),
    must(sb.from('purchases').select('id,purchase_date,supplier_name,total_cost,notes,source_row').eq('status','completed').order('purchase_date',{ascending:false}).limit(2000)),
    must(sb.from('expenses').select('id,expense_date,description,amount,category,source_row,original_date,date_treatment').eq('status','completed').order('expense_date',{ascending:false,nullsFirst:false}).limit(2000)),
    must(sb.from('stock_transfers').select('id,transfer_date,from_location,to_location,notes').order('transfer_date',{ascending:false}).limit(200)),
@@ -70,4 +70,4 @@ function render(){nav();const p=pages.find(x=>x[0]===page);$('pageTitle').textCo
  if(page==='import')html=importPage();
  if(page==='activity')html=activityPage();
  }catch(e){html=`<div class="notice error">Could not display this section: ${esc(e.message)}</div>`;}
- $('pageContent').innerHTML=html;if($('homeSearch'))findSize(homeQuery);if($('saleLoc'))fillPlaces('sale');if($('transferFrom'))fillPlaces('transfer');}
+ $('pageContent').innerHTML=html;if($('homeSearch'))findSize(homeQuery);if($('stockTable'))filterStock(stockQuery);if($('saleLoc'))fillPlaces('sale');if($('transferFrom'))fillPlaces('transfer');}
