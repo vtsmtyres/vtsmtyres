@@ -10,10 +10,12 @@ case 'customer_payment_recorded':return `Customer payment of ${money(d.amount)} 
 case 'purchase_recorded':return `Purchase recorded. Total ${money(d.total)}.`;
 case 'stock_transferred':return `Moved ${d.quantity} of ${sizeName(d.size_id)||'a tyre'} from ${place(d.from)} to ${place(d.to)}.`;
 case 'stock_line_adjusted':{const c=v=>v==null?'none':money(v),n=v=>v||'none',parts=[];if(d.old_cost!==d.new_cost)parts.push(`cost price ${c(d.old_cost)} to ${c(d.new_cost)}`);if(d.old_supplier!==d.new_supplier)parts.push(`supplier ${n(d.old_supplier)} to ${n(d.new_supplier)}`);return `${d.quantity} tyre(s) of ${sizeName(d.size_id)} changed: ${parts.join(', ')||'nothing'}.`}
+case 'stock_count_corrected':return d.new_shop+d.new_home===0?`Stock deleted: ${d.old_shop+d.old_home} × ${d.size}.`:`Stock count of ${d.size} corrected: Shop ${d.old_shop} to ${d.new_shop}, Home ${d.old_home} to ${d.new_home}.`;
 case 'inventory_cost_updated':{const i=db.inventory.find(v=>v.id===d.inventory_id);return `Cost price set to ${money(d.unit_cost)}${i?` for ${sizeName(i.tyre_size_id)} (${place(i.location_code)})`:''}.`}
 case 'historical_data_imported':return 'Old records imported.';
 case 'home_double_count_removed':return `Removed ${d.tyres} tyres from Shop that had been counted twice.`;
 }
+if(x.action==='purchase_reversed'&&d.items)return `Purchase deleted${tail(d.items.map(i=>i.quantity+' × '+i.size).join(', '))}. Total ${money(d.total)}.`;
 if(x.action.endsWith('_reversed')){const kind=x.action.replace('_reversed','').replace(/_/g,' '),old=db.activity.find(a=>a.action!==x.action&&(a.details?.sale_id===d.id||a.details?.purchase_id===d.id));return `A ${kind} was undone${old?.details?.total!=null?` (${money(old.details.total)})`:''}.`}
 return x.action.replace(/_/g,' ')+'.'}
 function activityPage(){const when=v=>new Date(v).toLocaleString('en-GB',{day:'numeric',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit'});return `<h1>Activity log</h1><p class="sub">What has been done in the app, newest first.</p><div class="panel"><div class="tablewrap"><table><thead><tr><th>When</th><th>What happened</th></tr></thead><tbody>${db.activity.map(x=>`<tr><td>${esc(when(x.created_at))}</td><td>${esc(activityText(x))}</td></tr>`).join('')}</tbody></table></div>${db.activity.length?'':'<div class="empty">No activity recorded yet.</div>'}</div>`}
