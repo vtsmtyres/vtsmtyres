@@ -5,14 +5,14 @@ const SUPABASE_KEY='sb_publishable_Fs593oLoZLkeZ6gYibLKmA_lfUuse4d';
 const sb=window.supabase?.createClient(SUPABASE_URL,SUPABASE_KEY,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}});
 const $=id=>document.getElementById(id), esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const money=n=>'GH₵ '+Number(n||0).toLocaleString('en-GH',{minimumFractionDigits:2,maximumFractionDigits:2});
-const pages=[['sales','↗','Sales'],['dashboard','▦','Overview'],['inventory','◫','Inventory'],['home','⌂','Home arrangement'],['purchases','⇩','Purchases'],['transfers','⇄','Stock transfers'],['expenses','₵','Expenses'],['reports','▤','Reports'],['activity','◷','Activity log']];
+const pages=[['sales','Sales'],['dashboard','Overview'],['inventory','Inventory'],['home','Home arrangement'],['purchases','Purchases'],['transfers','Stock transfers'],['expenses','Expenses'],['reports','Reports'],['activity','Activity log']];
 let session=null,profile=null,page='sales',importResult=null,db={sizes:[],inventory:[],sales:[],saleItems:[],saleCosts:[],payments:[],purchases:[],expenses:[],transfers:[],activity:[],batches:[],specialExpenses:[],rack:[],moves:[]},reportMonth=new Date().toISOString().slice(0,7),pendingImport=null;
 function roleOwner(){return profile?.role==='owner'}
 function visiblePages(){return roleOwner()?pages:pages.filter(p=>['sales','dashboard','inventory','home'].includes(p[0]))}
-function nav(){const list=visiblePages();$('sideNav').innerHTML=list.map(([id,ic,n])=>`<button class="${page===id?'active':''}" onclick="go('${id}')">${ic}　${n}</button>`).join('');$('mobileNav').innerHTML=list.map(([id,ic,n])=>`<button class="${page===id?'active':''}" onclick="go('${id}')">${ic}<br>${n}</button>`).join('')}
-function go(p){if(!visiblePages().some(x=>x[0]===p))p='sales';page=p;render()}
+function nav(){const button=(id,label,cls='',body=icon(id))=>`<button class="${cls} ${page===id?'active':''}" onclick="go('${id}')">${body}${label}</button>`;$('sideNav').innerHTML=visiblePages().map(([id,n])=>button(id,n)).join('');const inBar=['dashboard','inventory','sales','home'];$('mobileNav').innerHTML=button('dashboard','Overview')+button('inventory','Inventory')+button('sales','New sale','sell',`<span>${icon('plus')}</span>`)+button('home','Home')+`<button class="${inBar.includes(page)?'':'active'}" onclick="openMore()">${icon('more')}More</button>`}
+function go(p){if(!visiblePages().some(x=>x[0]===p))p='sales';page=p;render();window.scrollTo(0,0)}
 function setStatus(id,msg,kind=''){const el=$(id);if(el){el.className='status '+kind;el.textContent=msg}}
-async function start(){if(!sb){setStatus('authStatus','Could not load the Supabase client. Check your internet connection and refresh.','error');return;}const {data:{session:s}}=await sb.auth.getSession();if(s)await enter(s);else showLogin();sb.auth.onAuthStateChange((_event,s)=>{if(!s&&session)showLogin()})}
+async function start(){showTheme();if(!sb){setStatus('authStatus','Could not load the Supabase client. Check your internet connection and refresh.','error');return;}const {data:{session:s}}=await sb.auth.getSession();if(s)await enter(s);else showLogin();sb.auth.onAuthStateChange((_event,s)=>{if(!s&&session)showLogin()})}
 function showLogin(){session=null;profile=null;$('authView').classList.remove('hidden');$('appView').classList.add('hidden');$('mobileNav').classList.add('hidden')}
 async function enter(s){session=s;setStatus('authStatus','Checking account…');const {data:p,error}=await sb.from('profiles').select('full_name,role,is_active').eq('id',s.user.id).single();if(error||!p||!p.is_active){await sb.auth.signOut();setStatus('authStatus','Account profile is inactive or unavailable. Ask the owner to verify the Supabase profile.','error');return;}profile=p;$('authView').classList.add('hidden');$('appView').classList.remove('hidden');$('mobileNav').classList.remove('hidden');$('topUser').textContent=(p.full_name||s.user.email)+' · '+p.role;$('sideUser').textContent=(p.full_name||s.user.email)+' · '+p.role;try{await loadData();render()}catch(e){$('pageContent').innerHTML='<div class="notice error">Database setup is incomplete or a table could not be read. Apply the VTSM full integration migration in Supabase SQL Editor, then refresh this page. Details: '+esc(e.message)+'</div>';}}
 $('signIn').onclick=async()=>{const email=$('email').value.trim(),password=$('password').value;if(!email||!password)return setStatus('authStatus','Enter your email and password.','error');$('signIn').disabled=true;setStatus('authStatus','Signing in…');const {data,error}=await sb.auth.signInWithPassword({email,password});$('signIn').disabled=false;if(error){setStatus('authStatus','Sign-in failed: '+error.message,'error');return;}await enter(data.session)};
@@ -58,7 +58,7 @@ async function loadData(){
 }
 function saleInfo(s){const items=db.saleItems.filter(i=>i.sale_id===s.id);const payments=db.payments.filter(p=>p.sale_id===s.id);const paid=Number(s.paid_before_app||0)+payments.reduce((a,p)=>a+Number(p.amount),0);const costs=items.map(i=>db.saleCosts.find(c=>c.sale_item_id===i.id));const costKnown=roleOwner()&&costs.length===items.length&&costs.every(c=>c&&c.unit_cost!==null);const cost=costKnown?items.reduce((a,i)=>{const c=db.saleCosts.find(z=>z.sale_item_id===i.id);return a+Number(c.total_cost??(Number(c.unit_cost)*Number(i.quantity)))},0):null;return {...s,items,qty:items.reduce((a,i)=>a+Number(i.quantity),0),paid,balance:Number(s.total_amount)-paid,cost,costKnown,profit:costKnown?Number(s.total_amount)-cost:null}}
 const stockQty=()=>db.inventory.reduce((a,x)=>a+Number(x.quantity),0);
-function render(){nav();const p=pages.find(x=>x[0]===page);$('pageTitle').textContent=p?.[2]||'Dashboard';let html='';try{
+function render(){nav();let html='';try{
  if(page==='dashboard')html=dashboardPage();
  if(page==='inventory')html=inventoryPage();
  if(page==='home')html=homePage();
@@ -70,4 +70,4 @@ function render(){nav();const p=pages.find(x=>x[0]===page);$('pageTitle').textCo
  if(page==='import')html=importPage();
  if(page==='activity')html=activityPage();
  }catch(e){html=`<div class="notice error">Could not display this section: ${esc(e.message)}</div>`;}
- $('pageContent').innerHTML=html;if($('homeSearch'))findSize(homeQuery);if($('stockTable'))filterStock(stockQuery);if($('saleLoc'))fillPlaces('sale');if($('transferFrom'))fillPlaces('transfer');}
+ $('pageContent').innerHTML=html;enhance();if($('homeSearch'))findSize(homeQuery);if($('stockTable'))filterStock(stockQuery);if($('saleLoc'))fillPlaces('sale');if($('transferFrom'))fillPlaces('transfer');}
